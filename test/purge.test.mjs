@@ -1,6 +1,7 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import prompts from 'prompts';
 import { runPurge } from '../src/purge.mjs';
@@ -95,4 +96,49 @@ test('shared paths outside ~/.config/sogni are never touched', async (t) => {
   assert.equal(existsSync(join(home, '.config', 'sogni')), false);
   assert.equal(existsSync(join(home, '.openclaw', 'openclaw.json')), true);
   assert.equal(existsSync(join(home, '.clawdbot', 'media', 'inbound', 'pic.png')), true);
+});
+
+test('backup tarball is created with mode 0600 and contains credentials', async (t) => {
+  const home = withTempHome(t);
+  seedDataDir(home);
+  const prevUmask = process.platform === 'win32' ? null : process.umask(0o022);
+  try {
+    const result = await runPurge({ yes: true, now: FIXED });
+    assert.equal(result.status, 'purged');
+    if (process.platform !== 'win32') {
+      const mode = statSync(result.backup).mode & 0o777;
+      assert.equal(mode, 0o600, `expected 0600, got 0${mode.toString(8)}`);
+    }
+    const list = spawnSync('tar', ['-tzf', result.backup], { encoding: 'utf8' });
+    assert.equal(list.status, 0);
+    assert.match(list.stdout, /sogni\/credentials/);
+  } finally {
+    if (prevUmask !== null) process.umask(prevUmask);
+  }
+});
+
+test('refuses pre-planted symlink at backup destination without deleting data', async (t) => {
+  const home = withTempHome(t);
+  const dir = seedDataDir(home);
+  const victim = join(home, 'victim.txt');
+  writeFileSync(victim, 'untouched');
+  const dest = join(home, '.config', 'sogni.backup-20260529-130509.tar.gz');
+  symlinkSync(victim, dest);
+
+  const result = await runPurge({ yes: true, now: FIXED });
+  assert.equal(result.status, 'failed');
+  assert.equal(existsSync(dir), true);
+  assert.equal(readFileSync(victim, 'utf8'), 'untouched');
+});
+
+test('refuses pre-existing file at backup destination without overwriting it', async (t) => {
+  const home = withTempHome(t);
+  const dir = seedDataDir(home);
+  const dest = join(home, '.config', 'sogni.backup-20260529-130509.tar.gz');
+  writeFileSync(dest, 'existing-content');
+
+  const result = await runPurge({ yes: true, now: FIXED });
+  assert.equal(result.status, 'failed');
+  assert.equal(existsSync(dir), true);
+  assert.equal(readFileSync(dest, 'utf8'), 'existing-content');
 });
