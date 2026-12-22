@@ -101,17 +101,19 @@ test('shared paths outside ~/.config/sogni are never touched', async (t) => {
 test('backup tarball is created with mode 0600 and contains credentials', async (t) => {
   const home = withTempHome(t);
   seedDataDir(home);
-  const prevUmask = process.umask(0o022);
+  const prevUmask = process.platform === 'win32' ? null : process.umask(0o022);
   try {
     const result = await runPurge({ yes: true, now: FIXED });
     assert.equal(result.status, 'purged');
-    const mode = statSync(result.backup).mode & 0o777;
-    assert.equal(mode, 0o600, `expected 0600, got 0${mode.toString(8)}`);
+    if (process.platform !== 'win32') {
+      const mode = statSync(result.backup).mode & 0o777;
+      assert.equal(mode, 0o600, `expected 0600, got 0${mode.toString(8)}`);
+    }
     const list = spawnSync('tar', ['-tzf', result.backup], { encoding: 'utf8' });
     assert.equal(list.status, 0);
     assert.match(list.stdout, /sogni\/credentials/);
   } finally {
-    process.umask(prevUmask);
+    if (prevUmask !== null) process.umask(prevUmask);
   }
 });
 
