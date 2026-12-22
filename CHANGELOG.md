@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.2
+
+### Fixed
+
+- `--purge` now creates its backup tarball exclusively (`O_CREAT | O_EXCL | O_WRONLY | O_NOFOLLOW`) with owner-only permissions (`0600`) and streams `tar` output directly into that file descriptor, preventing world-readable credential exposure under standard umasks and refusing pre-planted symlinks or pre-existing files at the backup path.
+- `--purge` now warns explicitly that the backup archive contains Sogni credentials / API keys and should be deleted if a full wipe is intended.
+
 ## 0.8.1
 
 ### Fixed
