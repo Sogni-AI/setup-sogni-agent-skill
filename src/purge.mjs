@@ -1,4 +1,13 @@
-import { existsSync, readdirSync, rmSync } from 'node:fs';
+import {
+  closeSync,
+  constants,
+  existsSync,
+  fchmodSync,
+  openSync,
+  readdirSync,
+  rmSync,
+  unlinkSync,
+} from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -34,12 +43,34 @@ export function summarizeDataDir(dir) {
 }
 
 // Default backup implementation. Injectable via runPurge({ backupFn }) for tests.
+// Creates the archive exclusively with mode 0600 (never following symlinks or
+// leaving a world-readable window) because ~/.config/sogni/ may hold API keys.
 function tarBackup(dir, dest) {
-  const res = spawnSync('tar', ['-czf', dest, '-C', dirname(dir), basename(dir)], {
-    stdio: 'ignore',
-  });
-  if (res.error) throw res.error;
-  if (res.status !== 0) throw new Error(`tar exited with status ${res.status}`);
+  const flags =
+    constants.O_CREAT |
+    constants.O_EXCL |
+    constants.O_WRONLY |
+    (constants.O_NOFOLLOW ?? 0);
+  const fd = openSync(dest, flags, 0o600);
+  let succeeded = false;
+  try {
+    fchmodSync(fd, 0o600);
+    const res = spawnSync('tar', ['-czf', '-', '-C', dirname(dir), basename(dir)], {
+      stdio: ['ignore', fd, 'ignore'],
+    });
+    if (res.error) throw res.error;
+    if (res.status !== 0) throw new Error(`tar exited with status ${res.status}`);
+    succeeded = true;
+  } finally {
+    closeSync(fd);
+    if (!succeeded) {
+      try {
+        unlinkSync(dest);
+      } catch {
+        // Best-effort cleanup of any partial archive.
+      }
+    }
+  }
 }
 
 export async function runPurge({
@@ -89,6 +120,11 @@ export async function runPurge({
 
   rmSync(dir, { recursive: true, force: true });
   console.log(`Backed up to ${backup}`);
+  console.log(
+    kleur.yellow(
+      `Note: ${backup} is restricted to owner-only permissions (0600) and contains your Sogni credentials/API key. Delete it if you want a full wipe.`,
+    ),
+  );
   console.log(`Removed ${dir}`);
   return { status: 'purged', removed: dir, backup };
 }
