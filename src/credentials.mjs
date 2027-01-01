@@ -25,7 +25,7 @@ export async function ensureCredentials({ skipPrompt = false, skillDir = null, i
   if (process.env.SOGNI_API_KEY) return { action: 'skipped-env' };
   if (existingKeyInFile()) return { action: 'skipped-file', path: credentialsPath() };
 
-  // Releases before 3.85.0 have no browser sign-in. Piped input is a key for the prompt below.
+  // Older releases have no browser sign-in. Piped input is a key for the prompt below.
   if (isTty && skillDir && existsSync(join(skillDir, 'browser-login.mjs'))) {
     const { how } = await prompts({
       type: 'select',

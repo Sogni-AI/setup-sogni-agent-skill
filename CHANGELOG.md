@@ -6,7 +6,7 @@
 
 - **Sign in with your browser.** Setup now offers to connect your Sogni account
   through the browser, with no key to copy. Pasting a key still works, and
-  skill releases before 3.85.0 still ask for one.
+  skill releases before 3.86.0 still ask for one.
 
 ## 0.8.2
 
