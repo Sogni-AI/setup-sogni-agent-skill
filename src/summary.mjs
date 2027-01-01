@@ -39,8 +39,8 @@ function nextSteps({ adapterResults, cli, credentials, purge }) {
 
   if (installed || cliInstalled) {
     const steps = ['Try it: sogni-agent --version'];
-    if (credentials?.action === 'skipped-user' || credentials?.action === 'skipped-flag') {
-      steps.push('Add your API key later at ~/.config/sogni/credentials');
+    if (['skipped-user', 'skipped-flag', 'login-failed'].includes(credentials?.action)) {
+      steps.push('Connect your Sogni account: sogni-agent login');
     }
     steps.push('Ask your agent: "Generate an image of a sunset over mountains"');
     steps.push('Docs: https://github.com/Sogni-AI/sogni-creative-agent-skill');
@@ -82,7 +82,8 @@ export function printSummary({ adapterResults, cli, credentials, purge = null })
       written: kleur.green('saved to ' + credentials.path),
       'skipped-env': kleur.gray('using SOGNI_API_KEY env'),
       'skipped-file': kleur.gray('already configured'),
-      'skipped-user': kleur.yellow('skipped — set later via ~/.config/sogni/credentials'),
+      'skipped-user': kleur.yellow('skipped — run sogni-agent login'),
+      'login-failed': kleur.yellow('not signed in — run sogni-agent login'),
       'skipped-flag': kleur.gray('skipped (--no-credentials)'),
       'skipped-chatgpt': kleur.gray('not needed for ChatGPT Custom-GPT instructions'),
     };

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import prompts from 'prompts';
 import { ensureCredentials } from '../src/credentials.mjs';
@@ -61,4 +61,54 @@ test('honors skipPrompt option', async (t) => {
   t.after(() => { if (prev !== undefined) process.env.SOGNI_API_KEY = prev; });
   const result = await ensureCredentials({ skipPrompt: true });
   assert.equal(result.action, 'skipped-flag');
+});
+
+function noKey(t) {
+  const home = withTempHome(t);
+  const prev = process.env.SOGNI_API_KEY;
+  delete process.env.SOGNI_API_KEY;
+  t.after(() => { if (prev !== undefined) process.env.SOGNI_API_KEY = prev; });
+  return home;
+}
+
+test('runs the browser sign-in of the installed CLI, which saves the key itself', async (t) => {
+  const home = noKey(t);
+  const path = join(home, '.config/sogni/credentials');
+  writeFileSync(join(home, 'browser-login.mjs'), '');
+  // Stands in for the CLI: it saves a key when asked to log in, unless a marker says to fail.
+  writeFileSync(join(home, 'sogni-agent.mjs'), `
+    import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+    import { dirname } from 'node:path';
+    if (process.argv.slice(2).join(' ') !== 'login --no-update-check' || existsSync(${JSON.stringify(join(home, 'fail'))})) process.exit(1);
+    mkdirSync(dirname(${JSON.stringify(path)}), { recursive: true });
+    writeFileSync(${JSON.stringify(path)}, 'SOGNI_API_KEY=from-login\\n');
+  `);
+  writeFileSync(join(home, 'fail'), '');
+  prompts.inject(['browser']);
+  assert.deepEqual(await ensureCredentials({ skillDir: home, isTty: true }), { action: 'login-failed' });
+  rmSync(join(home, 'fail'));
+  prompts.inject(['browser']);
+  assert.deepEqual(await ensureCredentials({ skillDir: home, isTty: true }), { action: 'written', path });
+  assert.equal(readFileSync(path, 'utf8'), 'SOGNI_API_KEY=from-login\n');
+});
+
+test('still takes a pasted key, can be skipped, and asks an older CLI for a key only', async (t) => {
+  const home = noKey(t);
+  prompts.inject(['sk-older-cli']);
+  assert.equal((await ensureCredentials({ skillDir: home, isTty: true })).action, 'written');
+  rmSync(join(home, '.config'), { recursive: true });
+  writeFileSync(join(home, 'browser-login.mjs'), '');
+  prompts.inject(['skip']);
+  assert.deepEqual(await ensureCredentials({ skillDir: home, isTty: true }), { action: 'skipped-user' });
+  prompts.inject(['key', 'sk-pasted']);
+  assert.equal((await ensureCredentials({ skillDir: home, isTty: true })).action, 'written');
+  assert.equal(readFileSync(join(home, '.config/sogni/credentials'), 'utf8'), 'SOGNI_API_KEY=sk-pasted\n');
+});
+
+test('takes a key from piped input without asking how to sign in', async (t) => {
+  const home = noKey(t);
+  writeFileSync(join(home, 'browser-login.mjs'), '');
+  prompts.inject(['sk-piped']);
+  assert.equal((await ensureCredentials({ skillDir: home, isTty: undefined })).action, 'written');
+  assert.equal(readFileSync(join(home, '.config/sogni/credentials'), 'utf8'), 'SOGNI_API_KEY=sk-piped\n');
 });
