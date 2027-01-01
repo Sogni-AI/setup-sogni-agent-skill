@@ -123,7 +123,7 @@ it.
 
 - Node.js ≥ 22.11.0 (same floor as the `sogni-agent` CLI)
 - `npm` on `$PATH`
-- A [Sogni API key](https://dashboard.sogni.ai/api-key)
+- A Sogni account. Setup can open your browser to sign in or create one.
 - Optional: **ffmpeg**, used by video/audio features (stitching clips,
   extracting frames, adding music). When it's missing, interactive setup offers
   to install it via your system package manager (Homebrew / winget / apt / dnf /
@@ -140,7 +140,7 @@ it.
 6. Detects `~/.claude/`, `~/.codex/`, `~/.hermes/`, and the Claude Desktop config file (`claude_desktop_config.json`); treats ChatGPT (web) as always available (manual setup).
 7. For each detected local runtime, dispatches to a per-runtime adapter that knows that runtime's directory convention.
 8. Records the installed version in a marker file (`.sogni-installed.json`; Claude Desktop keeps it in its MCP server entry). Re-runs upgrade older installs in place and leave installs already at that version untouched.
-9. Prompts for your Sogni API key when local CLI use needs one (unless `SOGNI_API_KEY` is set or `~/.config/sogni/credentials` already exists). ChatGPT-only setup skips this local credentials step.
+9. Connects your Sogni account when local CLI use needs it: sign in with your browser, or paste an [API key](https://dashboard.sogni.ai/api-key) (unless `SOGNI_API_KEY` is set or `~/.config/sogni/credentials` already exists). ChatGPT-only setup skips this local credentials step.
 
 ## License
 

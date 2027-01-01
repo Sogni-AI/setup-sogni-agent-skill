@@ -264,7 +264,7 @@ export async function run(flags) {
   // 6. Credentials.
   const credentials = localInstallable.length === 0 && chatgptRequested
     ? { action: 'skipped-chatgpt' }
-    : await ensureCredentials({ skipPrompt: flags.noCredentials });
+    : await ensureCredentials({ skipPrompt: flags.noCredentials, skillDir: skill.srcDir });
 
   // 7. Summary.
   printSummary({ adapterResults, cli, credentials });

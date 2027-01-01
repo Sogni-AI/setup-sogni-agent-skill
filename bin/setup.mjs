@@ -18,7 +18,7 @@ Options:
                                   (default: the release npm tags latest,
                                   looked up when setup runs)
   --hermes-category=NAME          Hermes category directory (default: media)
-  --no-credentials                Skip the API key prompt
+  --no-credentials                Skip connecting your Sogni account
   --output-chatgpt-bundle=PATH    Also write Custom-GPT instructions to a file
   --uninstall                     Remove previously installed skill files
   --remove-cli                    With --uninstall, also npm uninstall -g
